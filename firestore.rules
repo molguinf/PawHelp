@@ -1,0 +1,143 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function me(uid) { return signed() && request.auth.uid == uid; }
+    function text(value, min, max) {
+      return value is string && value.size() >= min && value.size() <= max;
+    }
+    function city(value) {
+      return value in ['La Paz', 'El Alto', 'Cochabamba', 'Santa Cruz de la Sierra',
+        'Sucre', 'Oruro', 'Potosí', 'Tarija', 'Trinidad', 'Cobija'];
+    }
+    function state(value) { return value in ['open', 'coordinating', 'resolved']; }
+    function validCase(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'description', 'city', 'category',
+          'location', 'photoUrl', 'photoId', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'description', 'city', 'category',
+          'location', 'photoUrl', 'photoId', 'status', 'createdAt', 'updatedAt', 'lastHistoryId'])
+        && text(data.title, 4, 90) && text(data.description, 10, 1600) && city(data.city)
+        && data.category in ['Alimento', 'Hogar temporal', 'Atención veterinaria', 'Adopción', 'Voluntariado']
+        && data.location is latlng && data.location.latitude() >= -23 && data.location.latitude() <= -9.5
+        && data.location.longitude() >= -70 && data.location.longitude() <= -57
+        && ((data.photoUrl == '' && data.photoId == '') ||
+          (text(data.photoUrl, 25, 600) && text(data.photoId, 1, 350)
+           && data.photoUrl.matches('https://res[.]cloudinary[.]com/dlh6pnnd9/image/upload/[^?]+')
+           && data.photoId.split('/').size() >= 3
+           && data.photoId.split('/')[0] == 'pawhelp'
+           && data.photoId.split('/')[1] == data.ownerId))
+        && state(data.status) && data.updatedAt == request.time;
+    }
+    function casePath(id) { return /databases/$(database)/documents/cases/$(id); }
+    function offerPath(id) { return /databases/$(database)/documents/offers/$(id); }
+    function participant(data) { return signed() && request.auth.uid in data.participants; }
+    function receiver(data) {
+      return data.eventBy == data.ownerId ? data.helperId : data.ownerId;
+    }
+    function hasEvent(offerId, data) {
+      let target = receiver(data);
+      let eventId = data.eventId;
+      let event = getAfter(/databases/$(database)/documents/inbox/$(target)/events/$(eventId)).data;
+      return event.offerId == offerId && event.kind == data.eventKind && event.createdAt == request.time;
+    }
+    function validOfferEvent(id, data) {
+      return data.eventBy == request.auth.uid && data.updatedAt == request.time
+        && text(data.eventId, 20, 20) && hasEvent(id, data);
+    }
+    function hasMessage(id, event) {
+      let message = getAfter(/databases/$(database)/documents/offers/$(id)/messages/$(event)).data;
+      return message.senderId == request.auth.uid && message.createdAt == request.time;
+    }
+    function transition(previous, next) {
+      return (me(previous.helperId) && previous.status == 'interested' && next == 'offered')
+        || (me(previous.ownerId) && previous.status == 'offered' && next in ['accepted', 'rejected'])
+        || (me(previous.ownerId) && previous.status == 'accepted' && next == 'confirmed');
+    }
+
+    match /profiles/{uid} {
+      allow read: if me(uid);
+      allow create, update: if me(uid) && request.resource.data.keys().hasOnly(['name', 'city'])
+        && text(request.resource.data.name, 2, 70) && city(request.resource.data.city);
+    }
+    match /cases/{id} {
+      allow read: if true;
+      allow create: if me(request.resource.data.ownerId) && validCase(request.resource.data)
+        && request.resource.data.createdAt == request.time && request.resource.data.status == 'open'
+        && !('lastHistoryId' in request.resource.data);
+      allow update: if me(resource.data.ownerId) && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.createdAt == resource.data.createdAt && validCase(request.resource.data)
+        && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+              ['title', 'description', 'city', 'category', 'location', 'photoUrl', 'photoId', 'updatedAt'])
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'lastHistoryId', 'updatedAt'])
+              && request.resource.data.status != resource.data.status
+              && validHistory(id, request.resource.data.lastHistoryId)));
+      allow delete: if me(resource.data.ownerId);
+
+      function validHistory(caseId, historyId) {
+        let history = getAfter(/databases/$(database)/documents/cases/$(caseId)/history/$(historyId)).data;
+        return history.from == resource.data.status && history.to == request.resource.data.status
+          && history.createdAt == request.time;
+      }
+      match /history/{historyId} {
+        allow read: if me(get(casePath(id)).data.ownerId);
+        allow create: if me(get(casePath(id)).data.ownerId) && getAfter(casePath(id)).data.lastHistoryId == historyId
+          && request.resource.data.keys().hasOnly(['from', 'to', 'createdAt'])
+          && request.resource.data.from == get(casePath(id)).data.status
+          && request.resource.data.to == getAfter(casePath(id)).data.status
+          && request.resource.data.to != request.resource.data.from
+          && request.resource.data.createdAt == request.time;
+      }
+      match /reports/{uid} {
+        allow create: if me(uid) && exists(casePath(id)) && !me(get(casePath(id)).data.ownerId)
+          && request.resource.data.keys().hasOnly(['reason', 'createdAt'])
+          && text(request.resource.data.reason, 5, 400)
+          && request.resource.data.createdAt == request.time;
+      }
+    }
+
+    match /offers/{id} {
+      allow list: if participant(resource.data);
+      allow get: if signed() && (!exists(offerPath(id)) || participant(resource.data));
+      allow create: if signed() && validOfferCreate(id, request.resource.data);
+      function validOfferCreate(id, data) {
+        let item = get(casePath(data.caseId)).data;
+        return data.keys().hasOnly(['caseId', 'caseTitle', 'ownerId', 'helperId', 'participants',
+              'status', 'eventKind', 'eventId', 'eventBy', 'updatedAt'])
+          && id == data.caseId + '_' + request.auth.uid && me(data.helperId) && !me(data.ownerId)
+          && data.ownerId == item.ownerId && data.caseTitle == item.title && item.status != 'resolved'
+          && data.participants == [data.ownerId, data.helperId]
+          && data.status in ['interested', 'offered'] && data.eventKind == data.status
+          && validOfferEvent(id, data);
+      }
+      allow update: if participant(resource.data) && validOfferEvent(id, request.resource.data)
+        && request.resource.data.eventId != resource.data.eventId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+          ['status', 'eventKind', 'eventId', 'eventBy', 'updatedAt'])
+        && ((request.resource.data.eventKind == 'message' && request.resource.data.status == resource.data.status
+              && hasMessage(id, request.resource.data.eventId))
+          || (request.resource.data.eventKind == request.resource.data.status
+              && transition(resource.data, request.resource.data.status)));
+      match /messages/{messageId} {
+        allow read: if participant(get(offerPath(id)).data);
+        allow create: if participant(get(offerPath(id)).data)
+          && getAfter(offerPath(id)).data.eventId == messageId && getAfter(offerPath(id)).data.eventKind == 'message'
+          && getAfter(offerPath(id)).data.updatedAt == request.time
+          && me(request.resource.data.senderId) && getAfter(offerPath(id)).data.eventBy == request.auth.uid
+          && request.resource.data.keys().hasOnly(['senderId', 'text', 'createdAt'])
+          && text(request.resource.data.text, 1, 500) && request.resource.data.createdAt == request.time;
+      }
+    }
+
+    match /inbox/{uid}/events/{eventId} {
+      allow read: if me(uid);
+      allow create: if signed() && validInbox(uid, eventId, request.resource.data);
+      function validInbox(uid, eventId, data) {
+        let offer = getAfter(offerPath(data.offerId)).data;
+        return data.keys().hasOnly(['offerId', 'kind', 'createdAt'])
+          && data.createdAt == request.time && participant(offer)
+          && offer.eventId == eventId && offer.eventKind == data.kind && offer.updatedAt == request.time
+          && me(offer.eventBy) && receiver(offer) == uid;
+      }
+    }
+  }
+}
