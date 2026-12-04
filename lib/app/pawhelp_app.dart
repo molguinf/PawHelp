@@ -30,7 +30,6 @@ class PawHelpApp extends StatefulWidget {
 }
 
 class _PawHelpAppState extends State<PawHelpApp> {
-  late final _session = widget.auth?.session;
   late final _cases = CaseRepository(widget.database!);
   late final _profile = ProfileRepository(widget.database!);
   late final _collaborations = CollaborationRepository(widget.database!);
@@ -39,7 +38,7 @@ class _PawHelpAppState extends State<PawHelpApp> {
   bool get _connected => widget.database != null && widget.auth != null;
 
   Widget _guard(Widget Function(User) page) => _SessionPage(
-    stream: _session!,
+    repository: widget.auth!,
     requireUser: true,
     page: (user) => page(user!),
   );
@@ -163,7 +162,7 @@ class _PawHelpAppState extends State<PawHelpApp> {
                 GoRoute(
                   path: ':caseId',
                   builder: (_, state) => _SessionPage(
-                    stream: _session!,
+                    repository: widget.auth!,
                     page: (user) => CaseDetail(
                       key: ValueKey((
                         user?.uid,
@@ -218,19 +217,26 @@ class _PawHelpAppState extends State<PawHelpApp> {
   );
 }
 
-class _SessionPage extends StatelessWidget {
+class _SessionPage extends StatefulWidget {
   const _SessionPage({
-    required this.stream,
+    required this.repository,
     required this.page,
     this.requireUser = false,
   });
-  final Stream<User?> stream;
+  final AuthRepository repository;
   final Widget Function(User?) page;
   final bool requireUser;
 
   @override
+  State<_SessionPage> createState() => _SessionPageState();
+}
+
+class _SessionPageState extends State<_SessionPage> {
+  late final _stream = widget.repository.session;
+
+  @override
   Widget build(BuildContext context) => StreamBuilder<User?>(
-    stream: stream,
+    stream: _stream,
     builder: (context, snapshot) {
       if (snapshot.hasError) {
         return const Scaffold(
@@ -241,7 +247,7 @@ class _SessionPage extends StatelessWidget {
         return const Scaffold(body: Center(child: CircularProgressIndicator()));
       }
       final user = snapshot.data;
-      if (requireUser && user == null) {
+      if (widget.requireUser && user == null) {
         return Scaffold(
           appBar: AppBar(title: const Text('Inicia sesión')),
           body: Center(
@@ -252,7 +258,7 @@ class _SessionPage extends StatelessWidget {
           ),
         );
       }
-      return page(user);
+      return widget.page(user);
     },
   );
 }
