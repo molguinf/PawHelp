@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme/pawhelp_theme.dart';
 
 class HomePage extends StatelessWidget {
-  const HomePage({super.key});
+  const HomePage({super.key, this.onAccount});
+
+  final VoidCallback? onAccount;
 
   @override
   Widget build(BuildContext context) {
@@ -14,6 +16,14 @@ class HomePage extends StatelessWidget {
         foregroundColor: forest,
         backgroundColor: cream,
         centerTitle: false,
+        actions: [
+          if (onAccount != null)
+            IconButton(
+              tooltip: 'Mi cuenta',
+              onPressed: onAccount,
+              icon: const Icon(Icons.account_circle_outlined),
+            ),
+        ],
       ),
       body: SafeArea(
         child: Center(
