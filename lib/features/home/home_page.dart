@@ -12,7 +12,7 @@ class HomePage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('PawHelp'),
-        leading: const Icon(Icons.pets),
+        leading: const _PawMark(size: 28),
         foregroundColor: forest,
         backgroundColor: cream,
         centerTitle: false,
@@ -42,12 +42,7 @@ class HomePage extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const CircleAvatar(
-                        radius: 26,
-                        backgroundColor: terracotta,
-                        foregroundColor: Colors.white,
-                        child: Icon(Icons.pets),
-                      ),
+                      const _PawMark(size: 64),
                       const SizedBox(height: 24),
                       Text(
                         'Pequeñas acciones, grandes huellas.',
@@ -66,6 +61,47 @@ class HomePage extends StatelessWidget {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PawMark extends StatelessWidget {
+  const _PawMark({required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: SizedBox.square(
+        dimension: size,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Icon(Icons.pets, size: size, color: primaryGreen),
+            Positioned(
+              bottom: size * .13,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Icon(Icons.favorite, size: size * .37, color: terracotta),
+                  Transform.rotate(
+                    angle: -.45,
+                    child: Container(
+                      width: size * .19,
+                      height: size * .065,
+                      decoration: BoxDecoration(
+                        color: cream,
+                        borderRadius: BorderRadius.circular(size * .03),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
