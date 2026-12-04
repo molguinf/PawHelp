@@ -9,7 +9,10 @@ class ProfileRepository {
 
   Future<({String name, String city})> load(String uid) async {
     final data = (await _profile(uid).get()).data();
-    return (name: data?['name'] as String? ?? '', city: data?['city'] as String? ?? '');
+    return (
+      name: data?['name'] as String? ?? '',
+      city: data?['city'] as String? ?? '',
+    );
   }
 
   Future<void> save(String uid, String name, String city) =>

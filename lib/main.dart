@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,5 +27,10 @@ Future<void> main() async {
     return;
   }
 
-  runApp(PawHelpApp(auth: AuthRepository(FirebaseAuth.instance)));
+  runApp(
+    PawHelpApp(
+      auth: AuthRepository(FirebaseAuth.instance),
+      database: FirebaseFirestore.instance,
+    ),
+  );
 }

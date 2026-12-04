@@ -32,10 +32,12 @@ class _ActivityPageState extends State<ActivityPage> {
     body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: _stream,
       builder: (context, snapshot) {
-        if (snapshot.hasError)
+        if (snapshot.hasError) {
           return const Center(child: Text('No pudimos cargar la actividad.'));
-        if (!snapshot.hasData)
+        }
+        if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
+        }
         final docs = snapshot.data!.docs.toList();
         if (!widget.notifications) {
           docs.sort(
@@ -45,8 +47,9 @@ class _ActivityPageState extends State<ActivityPage> {
                 ),
           );
         }
-        if (docs.isEmpty)
+        if (docs.isEmpty) {
           return const Center(child: Text('Todavía no hay actividad.'));
+        }
         return ListView.builder(
           itemCount: docs.length,
           itemBuilder: (context, index) {
@@ -118,10 +121,11 @@ class _ConversationPageState extends State<ConversationPage> {
     try {
       await action();
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('No pudimos guardar el cambio.')),
         );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -139,16 +143,19 @@ class _ConversationPageState extends State<ConversationPage> {
     body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: _conversation,
       builder: (context, snapshot) {
-        if (snapshot.hasError)
+        if (snapshot.hasError) {
           return const Center(
             child: Text('No puedes abrir esta conversación.'),
           );
-        if (!snapshot.hasData)
+        }
+        if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
+        }
         final doc = snapshot.data!;
         final data = doc.data();
-        if (data == null)
+        if (data == null) {
           return const Center(child: Text('Conversación no disponible.'));
+        }
         final status = OfferStatus.values.byName(data['status'] as String);
         final owner = data['ownerId'] == widget.uid;
         return Center(
@@ -221,12 +228,14 @@ class _ConversationPageState extends State<ConversationPage> {
                   child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                     stream: _messages,
                     builder: (context, messages) {
-                      if (messages.hasError)
+                      if (messages.hasError) {
                         return const Center(
                           child: Text('No pudimos cargar los mensajes.'),
                         );
-                      if (!messages.hasData)
+                      }
+                      if (!messages.hasData) {
                         return const Center(child: CircularProgressIndicator());
+                      }
                       final docs = messages.data!.docs;
                       return ListView.builder(
                         reverse: true,

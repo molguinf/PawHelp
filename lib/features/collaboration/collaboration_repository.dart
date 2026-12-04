@@ -42,8 +42,9 @@ class CollaborationRepository {
       final existing = await tx.get(ref);
       if (existing.exists &&
           (status != OfferStatus.offered ||
-              existing.data()?['status'] != OfferStatus.interested.name))
+              existing.data()?['status'] != OfferStatus.interested.name)) {
         return;
+      }
 
       final change = {
         'status': status.name,
@@ -80,8 +81,9 @@ class CollaborationRepository {
     final event = _events(recipient).doc();
     await db.runTransaction((tx) async {
       final current = await tx.get(previous.reference);
-      if (current.data()?['status'] != old['status'])
+      if (current.data()?['status'] != old['status']) {
         throw StateError('El ofrecimiento cambió.');
+      }
       tx.update(previous.reference, {
         'status': next.name,
         'eventKind': next.name,

@@ -25,26 +25,44 @@ class _CaseMapState extends State<CaseMap> {
       builder: (context, snapshot) => Stack(
         children: [
           FlutterMap(
-            options: const MapOptions(initialCenter: LatLng(-16.8, -64.7), initialZoom: 5.5, minZoom: 4, maxZoom: 17),
+            options: const MapOptions(
+              initialCenter: LatLng(-16.8, -64.7),
+              initialZoom: 5.5,
+              minZoom: 4,
+              maxZoom: 17,
+            ),
             children: [
               osmTiles(),
-              MarkerLayer(markers: [
-                for (final item in snapshot.data ?? <HelpCase>[])
-                  Marker(point: item.location, width: 48, height: 48,
-                    child: IconButton.filled(
-                      tooltip: item.title,
-                      icon: const Icon(Icons.pets),
-                      onPressed: () => context.push('/casos/${item.id}'),
-                    )),
-              ]),
+              MarkerLayer(
+                markers: [
+                  for (final item in snapshot.data ?? <HelpCase>[])
+                    Marker(
+                      point: item.location,
+                      width: 48,
+                      height: 48,
+                      child: IconButton.filled(
+                        tooltip: item.title,
+                        icon: const Icon(Icons.pets),
+                        onPressed: () => context.push('/casos/${item.id}'),
+                      ),
+                    ),
+                ],
+              ),
               osmAttribution(),
             ],
           ),
-          if (snapshot.connectionState == ConnectionState.waiting) const LinearProgressIndicator(),
+          if (snapshot.connectionState == ConnectionState.waiting)
+            const LinearProgressIndicator(),
           if (snapshot.hasError)
-            const Align(alignment: Alignment.topCenter, child: Card(child: Padding(
-              padding: EdgeInsets.all(12), child: Text('No pudimos cargar las ubicaciones.'),
-            ))),
+            const Align(
+              alignment: Alignment.topCenter,
+              child: Card(
+                child: Padding(
+                  padding: EdgeInsets.all(12),
+                  child: Text('No pudimos cargar las ubicaciones.'),
+                ),
+              ),
+            ),
         ],
       ),
     ),
@@ -59,8 +77,10 @@ TileLayer osmTiles() => TileLayer(
 
 Widget osmAttribution() => const Align(
   alignment: Alignment.bottomRight,
-  child: Card(child: Padding(
-    padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-    child: Text('© OpenStreetMap contributors'),
-  )),
+  child: Card(
+    child: Padding(
+      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: Text('© OpenStreetMap contributors'),
+    ),
+  ),
 );

@@ -2,7 +2,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:latlong2/latlong.dart';
 
 const helpCategories = [
-  'Alimento', 'Hogar temporal', 'Atención veterinaria', 'Adopción', 'Voluntariado',
+  'Alimento',
+  'Hogar temporal',
+  'Atención veterinaria',
+  'Adopción',
+  'Voluntariado',
 ];
 
 const bolivianCities = <String, LatLng>{
@@ -29,26 +33,45 @@ enum CaseStatus {
 
 class HelpCase {
   const HelpCase({
-    required this.id, required this.ownerId, required this.title,
-    required this.description, required this.city, required this.category,
-    required this.location, required this.status, required this.photoUrl,
+    required this.id,
+    required this.ownerId,
+    required this.title,
+    required this.description,
+    required this.city,
+    required this.category,
+    required this.location,
+    required this.status,
+    required this.photoUrl,
     required this.photoId,
   });
 
-  factory HelpCase.fromDocument(DocumentSnapshot<Map<String, dynamic>> document) {
+  factory HelpCase.fromDocument(
+    DocumentSnapshot<Map<String, dynamic>> document,
+  ) {
     final data = document.data()!;
     final point = data['location'] as GeoPoint;
     return HelpCase(
-      id: document.id, ownerId: data['ownerId'] as String,
-      title: data['title'] as String, description: data['description'] as String,
-      city: data['city'] as String, category: data['category'] as String,
+      id: document.id,
+      ownerId: data['ownerId'] as String,
+      title: data['title'] as String,
+      description: data['description'] as String,
+      city: data['city'] as String,
+      category: data['category'] as String,
       location: LatLng(point.latitude, point.longitude),
       status: CaseStatus.values.byName(data['status'] as String),
-      photoUrl: data['photoUrl'] as String, photoId: data['photoId'] as String,
+      photoUrl: data['photoUrl'] as String,
+      photoId: data['photoId'] as String,
     );
   }
 
-  final String id, ownerId, title, description, city, category, photoUrl, photoId;
+  final String id,
+      ownerId,
+      title,
+      description,
+      city,
+      category,
+      photoUrl,
+      photoId;
   final LatLng location;
   final CaseStatus status;
 }

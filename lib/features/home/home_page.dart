@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme/pawhelp_theme.dart';
 
 class HomePage extends StatelessWidget {
-  const HomePage({super.key, this.onAccount});
+  const HomePage({super.key, this.onAccount, this.onExplore, this.onMap});
 
-  final VoidCallback? onAccount;
+  final VoidCallback? onAccount, onExplore, onMap;
 
   @override
   Widget build(BuildContext context) {
@@ -55,6 +55,23 @@ class HomePage extends StatelessWidget {
                         'necesitan ayuda y coordinar apoyo hasta resolverlos.',
                         style: Theme.of(context).textTheme.bodyLarge,
                       ),
+                      if (onExplore != null) ...[
+                        const SizedBox(height: 24),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            FilledButton(
+                              onPressed: onExplore,
+                              child: const Text('Explorar casos'),
+                            ),
+                            OutlinedButton(
+                              onPressed: onMap,
+                              child: const Text('Ver mapa'),
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),

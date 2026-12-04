@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,9 +6,14 @@ import 'auth_repository.dart';
 import 'auth_view_model.dart';
 
 class AuthPage extends StatefulWidget {
-  const AuthPage({super.key, required this.repository});
+  const AuthPage({
+    super.key,
+    required this.repository,
+    this.accountLinks = const [],
+  });
 
   final AuthRepository repository;
+  final List<(String, String)> accountLinks;
 
   @override
   State<AuthPage> createState() => _AuthPageState();
@@ -62,6 +68,12 @@ class _AuthPageState extends State<AuthPage> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(user.email ?? 'Sesión iniciada'),
+                          for (final (label, path) in widget.accountLinks)
+                            ListTile(
+                              title: Text(label),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () => context.push(path),
+                            ),
                           const SizedBox(height: 16),
                           OutlinedButton(
                             onPressed: _model.busy

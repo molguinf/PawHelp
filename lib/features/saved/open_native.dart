@@ -6,5 +6,7 @@ import 'package:path_provider/path_provider.dart';
 
 QueryExecutor openSavedDatabase() => LazyDatabase(() async {
   final directory = await getApplicationDocumentsDirectory();
-  return NativeDatabase.createInBackground(File('${directory.path}/pawhelp.sqlite'));
+  return NativeDatabase.createInBackground(
+    File('${directory.path}/pawhelp.sqlite'),
+  );
 });
