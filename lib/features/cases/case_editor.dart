@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/contact/phone.dart';
 import '../media/case_photo_upload.dart';
 import '../saved/saved_cases.dart';
 import 'case_map.dart';
@@ -39,7 +40,11 @@ class _CaseEditorState extends State<CaseEditor> {
   late String _category = widget.original?.category ?? helpCategories.first;
   late LatLng _point = widget.original?.location ?? bolivianCities[_city]!;
   late final _draft = _restore();
+  late final _contact = TextEditingController(
+    text: widget.original?.contactPhone,
+  );
   XFile? _image;
+  String? _uploadedPhotoUrl;
   bool _busy = false, _removePhoto = false;
   String? _notice;
 
@@ -50,6 +55,7 @@ class _CaseEditorState extends State<CaseEditor> {
       if (!mounted || draft == null) return;
       _title.text = draft['title'] as String;
       _description.text = draft['description'] as String;
+      _contact.text = draft['contactPhone'] as String? ?? '';
       _city = draft['city'] as String;
       _category = draft['category'] as String;
       _point = LatLng(
@@ -71,6 +77,7 @@ class _CaseEditorState extends State<CaseEditor> {
       if (mounted && image != null) {
         setState(() {
           _image = image;
+          _uploadedPhotoUrl = null;
           _removePhoto = false;
         });
       }
@@ -90,6 +97,7 @@ class _CaseEditorState extends State<CaseEditor> {
         await widget.saved.saveDraft(widget.user.uid, {
           'title': _title.text.trim(),
           'description': _description.text.trim(),
+          'contactPhone': _contact.text.trim(),
           'city': _city,
           'category': _category,
           'latitude': _point.latitude,
@@ -101,19 +109,20 @@ class _CaseEditorState extends State<CaseEditor> {
         return;
       }
       final original = widget.original;
-      final photo = _image == null
-          ? null
-          : await uploadCasePhoto(widget.user, _image!);
+      if (_image case final image?) {
+        _uploadedPhotoUrl ??= await uploadCasePhoto(image);
+      }
       await widget.repository.save(
         id: original?.id,
         ownerId: widget.user.uid,
         title: _title.text.trim(),
         description: _description.text.trim(),
+        contactPhone: normalizePhone(_contact.text)!,
         city: _city,
         category: _category,
         location: _point,
-        photoUrl: photo?.url ?? (_removePhoto ? '' : original?.photoUrl ?? ''),
-        photoId: photo?.id ?? (_removePhoto ? '' : original?.photoId ?? ''),
+        photoUrl:
+            _uploadedPhotoUrl ?? (_removePhoto ? '' : original?.photoUrl ?? ''),
       );
       if (original == null) {
         try {
@@ -138,6 +147,7 @@ class _CaseEditorState extends State<CaseEditor> {
   void dispose() {
     _title.dispose();
     _description.dispose();
+    _contact.dispose();
     _map.dispose();
     super.dispose();
   }
@@ -182,6 +192,19 @@ class _CaseEditorState extends State<CaseEditor> {
                         ? 'Usa al menos diez caracteres.'
                         : null,
                   ),
+                  TextFormField(
+                    controller: _contact,
+                    enabled: !_busy,
+                    maxLength: 26,
+                    keyboardType: TextInputType.phone,
+                    validator: validateOptionalPhone,
+                    decoration: const InputDecoration(
+                      labelText: 'Teléfono de contacto (opcional)',
+                      helperText: 'Si lo ingresas, será público en este caso.',
+                      helperMaxLines: 2,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     initialValue: _city,
                     decoration: const InputDecoration(labelText: 'Ciudad'),
@@ -285,6 +308,7 @@ class _CaseEditorState extends State<CaseEditor> {
                           ? null
                           : () => setState(() {
                               _image = null;
+                              _uploadedPhotoUrl = null;
                               _removePhoto = true;
                             }),
                       child: const Text('Quitar foto'),

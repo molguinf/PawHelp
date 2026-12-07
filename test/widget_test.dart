@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pawhelp/app/pawhelp_app.dart';
 import 'package:pawhelp/features/auth/auth_repository.dart';
+import 'package:pawhelp/features/home/home_page.dart';
 
 void main() {
   testWidgets('Muestra el inicio de PawHelp', (tester) async {
@@ -13,9 +14,32 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('La portada móvil muestra las acciones sin desbordar', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 740);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    var explored = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomePage(
+          onAccount: () {},
+          onExplore: () => explored = true,
+          onMap: () {},
+          onPublish: () {},
+        ),
+      ),
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Explorar casos'));
+    expect(explored, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Abre Mi cuenta y valida el formulario', (tester) async {
     await tester.pumpWidget(PawHelpApp(auth: AuthRepository(_SignedOutAuth())));
-    await tester.tap(find.byTooltip('Mi cuenta'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Mi cuenta'));
     await tester.pumpAndSettle();
 
     expect(find.text('Mi cuenta'), findsOneWidget);

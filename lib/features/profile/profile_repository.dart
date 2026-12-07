@@ -7,14 +7,15 @@ class ProfileRepository {
   DocumentReference<Map<String, dynamic>> _profile(String uid) =>
       _database.collection('profiles').doc(uid);
 
-  Future<({String name, String city})> load(String uid) async {
+  Future<({String name, String city, String phone})> load(String uid) async {
     final data = (await _profile(uid).get()).data();
     return (
       name: data?['name'] as String? ?? '',
       city: data?['city'] as String? ?? '',
+      phone: data?['phone'] as String? ?? '',
     );
   }
 
-  Future<void> save(String uid, String name, String city) =>
-      _profile(uid).set({'name': name, 'city': city});
+  Future<void> save(String uid, String name, String city, String phone) =>
+      _profile(uid).set({'name': name, 'city': city, 'phone': phone});
 }

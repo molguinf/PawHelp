@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/contact/phone.dart';
 import '../cases/help_case.dart';
 import 'profile_repository.dart';
 
@@ -15,6 +16,7 @@ class ProfilePage extends StatefulWidget {
 class _ProfilePageState extends State<ProfilePage> {
   final _form = GlobalKey<FormState>();
   final _name = TextEditingController();
+  final _phone = TextEditingController();
   String? _city;
   bool _busy = false;
   String? _notice;
@@ -24,6 +26,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final profile = await widget.repository.load(widget.uid);
     if (!mounted) return;
     _name.text = profile.name;
+    _phone.text = profile.phone;
     _city = bolivianCities.containsKey(profile.city) ? profile.city : null;
   }
 
@@ -34,7 +37,12 @@ class _ProfilePageState extends State<ProfilePage> {
       _notice = null;
     });
     try {
-      await widget.repository.save(widget.uid, _name.text.trim(), _city!);
+      await widget.repository.save(
+        widget.uid,
+        _name.text.trim(),
+        _city!,
+        normalizePhone(_phone.text)!,
+      );
       if (mounted) setState(() => _notice = 'Perfil guardado.');
     } catch (_) {
       if (mounted) setState(() => _notice = 'No pudimos guardar tu perfil.');
@@ -46,6 +54,7 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void dispose() {
     _name.dispose();
+    _phone.dispose();
     super.dispose();
   }
 
@@ -79,6 +88,20 @@ class _ProfilePageState extends State<ProfilePage> {
                         ? 'Escribe tu nombre.'
                         : null,
                   ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: _phone,
+                    enabled: !_busy,
+                    keyboardType: TextInputType.phone,
+                    textInputAction: TextInputAction.next,
+                    maxLength: 26,
+                    validator: validateOptionalPhone,
+                    decoration: const InputDecoration(
+                      labelText: 'Teléfono (opcional)',
+                      helperText: 'Solo tú puedes verlo.',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
                     key: ValueKey(_city),
                     initialValue: _city,

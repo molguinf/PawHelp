@@ -44,7 +44,7 @@ try {
   const fields = Object.fromEntries(Object.entries({
     ownerId: owner.localId, title: "Prueba temporal de PawHelp",
     description: "Caso técnico de prueba para comprobar Firestore. No requiere ayuda.",
-    city: "La Paz", category: "Alimento", photoUrl: "", photoId: "", status: "open",
+    city: "La Paz", category: "Alimento", photoUrl: process.env.PAWHELP_SMOKE_PHOTO_URL ?? "", status: "open",
   }).map(([key, value]) => [key, { stringValue: value }]));
   fields.location = { geoPointValue: { latitude: -16.5, longitude: -68.15 } };
   await request(`${root}:commit`, "POST", { writes: [{
@@ -54,6 +54,8 @@ try {
   saved = true;
   const observed = await request(caseUrl, "GET", null, visitor.idToken);
   assert.equal(observed.fields.title.stringValue, fields.title.stringValue);
+  assert.equal(observed.fields.photoUrl.stringValue, fields.photoUrl.stringValue);
+  assert.equal(Object.hasOwn(observed.fields, "photoId"), false);
   await request(caseUrl, "DELETE", null, visitor.idToken, 403);
   console.log("PASS Firestore: una cuenta publica, otra consulta y el borrado ajeno se rechaza.");
 } finally {

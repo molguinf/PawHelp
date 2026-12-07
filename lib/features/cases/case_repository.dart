@@ -35,7 +35,7 @@ class CaseRepository {
     required String category,
     required LatLng location,
     required String photoUrl,
-    required String photoId,
+    required String contactPhone,
   }) {
     final point = approximateLocation(location);
     final fields = <String, Object?>{
@@ -45,10 +45,16 @@ class CaseRepository {
       'category': category,
       'location': GeoPoint(point.latitude, point.longitude),
       'photoUrl': photoUrl,
-      'photoId': photoId,
+      if (contactPhone.isNotEmpty) 'contactPhone': contactPhone,
       'updatedAt': FieldValue.serverTimestamp(),
     };
-    if (id != null) return cases.doc(id).update(fields);
+    if (id != null) {
+      return cases.doc(id).update({
+        ...fields,
+        'photoId': FieldValue.delete(),
+        if (contactPhone.isEmpty) 'contactPhone': FieldValue.delete(),
+      });
+    }
     return cases.doc().set({
       ...fields,
       'ownerId': ownerId,

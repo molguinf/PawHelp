@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/pawhelp_theme.dart';
 import 'collaboration_repository.dart';
 
 class ActivityPage extends StatefulWidget {
@@ -48,42 +51,84 @@ class _ActivityPageState extends State<ActivityPage> {
           );
         }
         if (docs.isEmpty) {
-          return const Center(child: Text('Todavía no hay actividad.'));
-        }
-        return ListView.builder(
-          itemCount: docs.length,
-          itemBuilder: (context, index) {
-            final doc = docs[index];
-            final data = doc.data();
-            final offerId = widget.notifications
-                ? data['offerId'] as String
-                : doc.id;
-            final label = switch (data['kind']) {
-              'message' => 'Nuevo mensaje',
-              'interested' => 'Alguien quiere ayudar',
-              'offered' => 'Nuevo ofrecimiento',
-              'accepted' => 'Ofrecimiento aceptado',
-              'rejected' => 'Ofrecimiento rechazado',
-              'confirmed' => 'Ayuda confirmada',
-              _ => 'Actividad',
-            };
-            return ListTile(
-              leading: Icon(
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
                 widget.notifications
-                    ? Icons.notifications_outlined
-                    : Icons.chat_outlined,
+                    ? 'Aquí verás ofrecimientos, respuestas y mensajes nuevos.'
+                    : 'Las ayudas que ofrezcas o recibas aparecerán aquí.',
+                textAlign: TextAlign.center,
               ),
-              title: Text(
-                widget.notifications ? label : data['caseTitle'] as String,
-              ),
-              subtitle: widget.notifications
-                  ? null
-                  : Text(
-                      OfferStatus.values.byName(data['status'] as String).label,
+            ),
+          );
+        }
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: ListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              itemCount: docs.length,
+              itemBuilder: (context, index) {
+                final doc = docs[index];
+                final data = doc.data();
+                final offerId = widget.notifications
+                    ? data['offerId'] as String
+                    : doc.id;
+                final label = switch (data['kind']) {
+                  'message' => 'Nuevo mensaje',
+                  'interested' => 'Alguien quiere ayudar',
+                  'offered' => 'Nuevo ofrecimiento',
+                  'accepted' => 'Ofrecimiento aceptado',
+                  'rejected' => 'Ofrecimiento rechazado',
+                  'confirmed' => 'Ayuda confirmada',
+                  _ => 'Actividad',
+                };
+                final unread = widget.notifications && data['readAt'] == null;
+                final when = data['createdAt'] as Timestamp?;
+                return Card(
+                  child: ListTile(
+                    tileColor: unread ? sage : null,
+                    trailing: unread
+                        ? const Icon(Icons.circle, size: 10, color: deepGreen)
+                        : const Icon(Icons.chevron_right),
+                    leading: Icon(
+                      widget.notifications
+                          ? Icons.notifications_outlined
+                          : Icons.chat_outlined,
                     ),
-              onTap: () => context.push('/actividad/$offerId'),
-            );
-          },
+                    title: Text(
+                      widget.notifications
+                          ? label
+                          : data['caseTitle'] as String,
+                    ),
+                    subtitle: widget.notifications
+                        ? (when == null
+                              ? null
+                              : Text(
+                                  MaterialLocalizations.of(context)
+                                      .formatShortDate(when.toDate().toLocal()),
+                                ))
+                        : Text(
+                            OfferStatus.values
+                                .byName(data['status'] as String)
+                                .label,
+                          ),
+                    onTap: () {
+                      if (unread) {
+                        unawaited(
+                          widget.repository
+                              .markRead(widget.uid, doc.id)
+                              .catchError((Object _) {}),
+                        );
+                      }
+                      context.go('/actividad/$offerId');
+                    },
+                  ),
+                );
+              },
+            ),
+          ),
         );
       },
     ),
@@ -158,6 +203,22 @@ class _ConversationPageState extends State<ConversationPage> {
         }
         final status = OfferStatus.values.byName(data['status'] as String);
         final owner = data['ownerId'] == widget.uid;
+        final guide = switch (status) {
+          OfferStatus.interested =>
+            'Usa el chat para aclarar qué ayuda necesita este caso.',
+          OfferStatus.offered =>
+            owner
+                ? 'Revisa el ofrecimiento y decide si puedes aceptarlo. Puedes hacer preguntas en el chat.'
+                : 'Tu ofrecimiento ya fue enviado. Puedes escribir para explicar cómo puedes ayudar.',
+          OfferStatus.accepted =>
+            owner
+                ? 'Acuerda los detalles en el chat. Confirma la ayuda cuando la hayas recibido.'
+                : 'Aceptaron tu ofrecimiento. Coordina los detalles en el chat.',
+          OfferStatus.rejected =>
+            'El ofrecimiento fue rechazado. Puedes consultar la conversación.',
+          OfferStatus.confirmed =>
+            'La persona que publicó el caso confirmó que recibió la ayuda.',
+        };
         return Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
@@ -166,6 +227,15 @@ class _ConversationPageState extends State<ConversationPage> {
                 ListTile(
                   title: Text(data['caseTitle'] as String),
                   subtitle: Text(status.label),
+                  trailing: IconButton(
+                    tooltip: 'Ver publicación',
+                    icon: const Icon(Icons.open_in_new),
+                    onPressed: () => context.push('/casos/${data['caseId']}'),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                  child: Text(guide),
                 ),
                 Wrap(
                   spacing: 8,
@@ -181,7 +251,7 @@ class _ConversationPageState extends State<ConversationPage> {
                                   OfferStatus.accepted,
                                 ),
                               ),
-                        child: const Text('Aceptar'),
+                        child: const Text('Aceptar ayuda'),
                       ),
                       OutlinedButton(
                         onPressed: _busy
@@ -193,7 +263,7 @@ class _ConversationPageState extends State<ConversationPage> {
                                   OfferStatus.rejected,
                                 ),
                               ),
-                        child: const Text('Rechazar'),
+                        child: const Text('Rechazar ayuda'),
                       ),
                     ],
                     if (owner && status == OfferStatus.accepted)
@@ -237,6 +307,17 @@ class _ConversationPageState extends State<ConversationPage> {
                         return const Center(child: CircularProgressIndicator());
                       }
                       final docs = messages.data!.docs;
+                      if (docs.isEmpty) {
+                        return const Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(16),
+                            child: Text(
+                              'Escribe un mensaje para coordinar la ayuda.',
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        );
+                      }
                       return ListView.builder(
                         reverse: true,
                         padding: const EdgeInsets.all(12),
