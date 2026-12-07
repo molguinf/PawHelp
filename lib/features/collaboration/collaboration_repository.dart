@@ -35,6 +35,11 @@ class CollaborationRepository {
       .limit(100)
       .snapshots();
 
+  Future<void> markRead(String uid, String eventId) =>
+      _events(uid)
+          .doc(eventId)
+          .update({'readAt': FieldValue.serverTimestamp()});
+
   Future<void> start(HelpCase item, String helper, OfferStatus status) async {
     final ref = offer(idFor(item.id, helper));
     final event = _events(item.ownerId).doc();

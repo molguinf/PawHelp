@@ -1,12 +1,20 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/pawhelp_theme.dart';
 import 'case_repository.dart';
 import 'help_case.dart';
 
 class CaseFeed extends StatefulWidget {
-  const CaseFeed({super.key, required this.repository});
+  const CaseFeed({
+    super.key,
+    required this.repository,
+    this.initialQuery = '',
+    this.initialCategory,
+  });
   final CaseRepository repository;
+  final String initialQuery;
+  final String? initialCategory;
 
   @override
   State<CaseFeed> createState() => _CaseFeedState();
@@ -14,8 +22,18 @@ class CaseFeed extends StatefulWidget {
 
 class _CaseFeedState extends State<CaseFeed> {
   late final _cases = widget.repository.watchCases();
-  String _query = '';
-  String? _city, _category;
+  late final _search = TextEditingController(text: widget.initialQuery);
+  late String _query = widget.initialQuery.toLowerCase();
+  String? _city;
+  late String? _category = helpCategories.contains(widget.initialCategory)
+      ? widget.initialCategory
+      : null;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -27,11 +45,6 @@ class _CaseFeedState extends State<CaseFeed> {
           onPressed: () => context.push('/mapa'),
           icon: const Icon(Icons.map_outlined),
         ),
-        IconButton(
-          tooltip: 'Favoritos',
-          onPressed: () => context.push('/favoritos'),
-          icon: const Icon(Icons.favorite_border),
-        ),
       ],
     ),
     floatingActionButton: FloatingActionButton.extended(
@@ -41,18 +54,29 @@ class _CaseFeedState extends State<CaseFeed> {
     ),
     body: Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 840),
+        constraints: const BoxConstraints(maxWidth: 1060),
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 14),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Text(
+                    'Explorar casos',
+                    style: Theme.of(context).textTheme.headlineMedium,
+                  ),
+                  const SizedBox(height: 5),
+                  const Text(
+                    'Encuentra animales que necesitan ayuda en Bolivia.',
+                  ),
+                  const SizedBox(height: 18),
                   TextField(
+                    controller: _search,
                     onChanged: (value) =>
                         setState(() => _query = value.trim().toLowerCase()),
                     decoration: const InputDecoration(
-                      labelText: 'Buscar un caso',
+                      hintText: 'Busca por título o descripción',
                       prefixIcon: Icon(Icons.search),
                     ),
                   ),
@@ -117,12 +141,15 @@ class _CaseFeedState extends State<CaseFeed> {
                       )
                       .toList();
                   if (filtered.isEmpty) {
-                    return const Center(
-                      child: Text('No hay casos para esta búsqueda.'),
+                    return _EmptyCases(
+                      filtered:
+                          _query.isNotEmpty ||
+                          _city != null ||
+                          _category != null,
                     );
                   }
                   return ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 88),
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 88),
                     itemCount: filtered.length,
                     itemBuilder: (context, index) =>
                         CaseTile(item: filtered[index]),
@@ -137,22 +164,67 @@ class _CaseFeedState extends State<CaseFeed> {
   );
 }
 
+class _EmptyCases extends StatelessWidget {
+  const _EmptyCases({required this.filtered});
+  final bool filtered;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 100),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 450),
+        child: Card(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircleAvatar(
+                  backgroundColor: sage,
+                  foregroundColor: deepGreen,
+                  radius: 24,
+                  child: Icon(filtered ? Icons.search_rounded : Icons.pets),
+                ),
+                const SizedBox(height: 13),
+                Text(
+                  filtered
+                      ? 'No encontramos coincidencias'
+                      : 'Aún no hay casos publicados',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  filtered ? 'Prueba con otra palabra o cambia los filtros.' : 'Si conoces un animal que necesita ayuda, puedes publicar el primer caso.',
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 class CaseTile extends StatelessWidget {
-  const CaseTile({super.key, required this.item});
+  const CaseTile({super.key, required this.item, this.onTap});
+  final VoidCallback? onTap;
   final HelpCase item;
 
   @override
   Widget build(BuildContext context) => Card(
     child: ListTile(
       leading: SizedBox.square(
-        dimension: 52,
+        dimension: 56,
         child: CasePhoto(url: item.photoUrl),
       ),
       title: Text(item.title),
       subtitle: Text('${item.city} · ${item.category}\n${item.status.label}'),
       isThreeLine: true,
       trailing: const Icon(Icons.chevron_right),
-      onTap: () => context.push('/casos/${item.id}'),
+      onTap: onTap ?? () => context.push('/casos/${item.id}'),
     ),
   );
 }
@@ -164,7 +236,10 @@ class CasePhoto extends StatelessWidget {
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(12),
     child: url.isEmpty
-        ? const Center(child: Icon(Icons.pets))
+        ? const ColoredBox(
+            color: sage,
+            child: Center(child: Icon(Icons.pets, color: deepGreen)),
+          )
         : Image.network(
             url,
             fit: BoxFit.cover,

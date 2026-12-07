@@ -11,21 +11,22 @@ service cloud.firestore {
         'Sucre', 'Oruro', 'Potosí', 'Tarija', 'Trinidad', 'Cobija'];
     }
     function state(value) { return value in ['open', 'coordinating', 'resolved']; }
+    function phone(value) {
+      return value is string && value.matches('[+][1-9][0-9]{7,14}');
+    }
     function validCase(data) {
       return data.keys().hasAll(['ownerId', 'title', 'description', 'city', 'category',
-          'location', 'photoUrl', 'photoId', 'status', 'createdAt', 'updatedAt'])
+          'location', 'photoUrl', 'status', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['ownerId', 'title', 'description', 'city', 'category',
-          'location', 'photoUrl', 'photoId', 'status', 'createdAt', 'updatedAt', 'lastHistoryId'])
+          'location', 'photoUrl', 'photoId', 'status', 'createdAt', 'updatedAt', 'lastHistoryId', 'contactPhone'])
         && text(data.title, 4, 90) && text(data.description, 10, 1600) && city(data.city)
         && data.category in ['Alimento', 'Hogar temporal', 'Atención veterinaria', 'Adopción', 'Voluntariado']
         && data.location is latlng && data.location.latitude() >= -23 && data.location.latitude() <= -9.5
         && data.location.longitude() >= -70 && data.location.longitude() <= -57
-        && ((data.photoUrl == '' && data.photoId == '') ||
-          (text(data.photoUrl, 25, 600) && text(data.photoId, 1, 350)
-           && data.photoUrl.matches('https://res[.]cloudinary[.]com/dlh6pnnd9/image/upload/[^?]+')
-           && data.photoId.split('/').size() >= 3
-           && data.photoId.split('/')[0] == 'pawhelp'
-           && data.photoId.split('/')[1] == data.ownerId))
+        && (data.photoUrl == '' ||
+          (text(data.photoUrl, 25, 600) &&
+           data.photoUrl.matches('https://res[.]cloudinary[.]com/dlh6pnnd9/image/upload/[a-zA-Z0-9_./%~-]+')))
+        && (!('contactPhone' in data) || phone(data.contactPhone))
         && state(data.status) && data.updatedAt == request.time;
     }
     function casePath(id) { return /databases/$(database)/documents/cases/$(id); }
@@ -56,18 +57,21 @@ service cloud.firestore {
 
     match /profiles/{uid} {
       allow read: if me(uid);
-      allow create, update: if me(uid) && request.resource.data.keys().hasOnly(['name', 'city'])
-        && text(request.resource.data.name, 2, 70) && city(request.resource.data.city);
+      allow create, update: if me(uid) && request.resource.data.keys().hasOnly(['name', 'city', 'phone'])
+        && text(request.resource.data.name, 2, 70) && city(request.resource.data.city)
+        && (request.resource.data.get('phone', '') == '' || phone(request.resource.data.phone));
     }
     match /cases/{id} {
       allow read: if true;
       allow create: if me(request.resource.data.ownerId) && validCase(request.resource.data)
         && request.resource.data.createdAt == request.time && request.resource.data.status == 'open'
-        && !('lastHistoryId' in request.resource.data);
+        && !('lastHistoryId' in request.resource.data) && !('photoId' in request.resource.data);
       allow update: if me(resource.data.ownerId) && request.resource.data.ownerId == resource.data.ownerId
         && request.resource.data.createdAt == resource.data.createdAt && validCase(request.resource.data)
+        && (!('photoId' in request.resource.data) ||
+            request.resource.data.get('photoId', null) == resource.data.get('photoId', null))
         && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(
-              ['title', 'description', 'city', 'category', 'location', 'photoUrl', 'photoId', 'updatedAt'])
+              ['title', 'description', 'city', 'category', 'location', 'photoUrl', 'photoId', 'updatedAt', 'contactPhone'])
           || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'lastHistoryId', 'updatedAt'])
               && request.resource.data.status != resource.data.status
               && validHistory(id, request.resource.data.lastHistoryId)));
@@ -130,6 +134,10 @@ service cloud.firestore {
 
     match /inbox/{uid}/events/{eventId} {
       allow read: if me(uid);
+      allow update: if me(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt'])
+        && !('readAt' in resource.data)
+        && request.resource.data.readAt == request.time;
       allow create: if signed() && validInbox(uid, eventId, request.resource.data);
       function validInbox(uid, eventId, data) {
         let offer = getAfter(offerPath(data.offerId)).data;

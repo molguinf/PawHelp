@@ -46,6 +46,7 @@ dependencies:
   drift: ^2.35.4
   sqlite3: ^3.9.2
   path_provider: ^2.1.6
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:
@@ -79,3 +80,5 @@ flutter:
   assets:
     - assets/fonts/Inter-OFL.txt
     - assets/fonts/Nunito-OFL.txt
+    - assets/images/pawhelp-hero.png
+    - assets/images/pawhelp-portrait.png

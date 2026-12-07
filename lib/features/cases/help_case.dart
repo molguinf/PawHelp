@@ -42,7 +42,7 @@ class HelpCase {
     required this.location,
     required this.status,
     required this.photoUrl,
-    required this.photoId,
+    this.contactPhone = '',
   });
 
   factory HelpCase.fromDocument(
@@ -60,7 +60,7 @@ class HelpCase {
       location: LatLng(point.latitude, point.longitude),
       status: CaseStatus.values.byName(data['status'] as String),
       photoUrl: data['photoUrl'] as String,
-      photoId: data['photoId'] as String,
+      contactPhone: data['contactPhone'] as String? ?? '',
     );
   }
 
@@ -71,7 +71,7 @@ class HelpCase {
       city,
       category,
       photoUrl,
-      photoId;
+      contactPhone;
   final LatLng location;
   final CaseStatus status;
 }

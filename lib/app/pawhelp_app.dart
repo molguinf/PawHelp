@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/pawhelp_theme.dart';
+import 'pawhelp_frame.dart';
 import '../features/auth/auth_page.dart';
 import '../features/auth/auth_repository.dart';
 import '../features/cases/case_detail.dart';
@@ -31,6 +32,7 @@ class PawHelpApp extends StatefulWidget {
 
 class _PawHelpAppState extends State<PawHelpApp> {
   late final _cases = CaseRepository(widget.database!);
+  late final _recentCases = _cases.watchCases();
   late final _profile = ProfileRepository(widget.database!);
   late final _collaborations = CollaborationRepository(widget.database!);
   SavedCases? _local;
@@ -43,159 +45,208 @@ class _PawHelpAppState extends State<PawHelpApp> {
     page: (user) => page(user!),
   );
 
-  late final _router = GoRouter(
+  late final GoRouter _router = GoRouter(
     routes: [
-      GoRoute(
-        path: '/',
-        builder: (context, state) => HomePage(
-          onAccount: widget.auth == null ? null : () => context.push('/cuenta'),
-          onExplore: _connected ? () => context.push('/casos') : null,
-          onMap: _connected ? () => context.push('/mapa') : null,
-        ),
+      ShellRoute(
+        builder: (_, _, child) => _connected
+            ? PawHelpFrame(
+                router: _router,
+                session: widget.auth!.session,
+                collaborations: _collaborations,
+                child: child,
+              )
+            : child,
         routes: [
-          if (widget.auth case final auth?)
-            GoRoute(
-              path: 'cuenta',
-              builder: (context, state) => AuthPage(
-                repository: auth,
-                accountLinks: _connected
-                    ? const [
-                        ('Editar perfil', '/perfil'),
-                        ('Mis publicaciones', '/mis-casos'),
-                        ('Colaboraciones', '/actividad'),
-                        ('Notificaciones', '/avisos'),
-                        ('Favoritos', '/favoritos'),
-                      ]
-                    : const [],
-              ),
+          GoRoute(
+            path: '/',
+            builder: (context, state) => HomePage(
+              showHeader: !_connected,
+              onAccount: widget.auth == null
+                  ? null
+                  : () => context.go('/cuenta'),
+              onExplore: _connected ? () => context.go('/casos') : null,
+              onMap: _connected ? () => context.go('/mapa') : null,
+              onPublish: _connected ? () => context.go('/casos/nuevo') : null,
+              cases: _connected ? _recentCases : null,
+              onCategory: _connected
+                  ? (category) => context.go(
+                      Uri(
+                        path: '/casos',
+                        queryParameters: {'tipo': category},
+                      ).toString(),
+                    )
+                  : null,
+              onSearch: _connected
+                  ? (query) => context.go(
+                      Uri(
+                        path: '/casos',
+                        queryParameters: query.isEmpty ? null : {'q': query},
+                      ).toString(),
+                    )
+                  : null,
             ),
-          if (_connected) ...[
-            GoRoute(
-              path: 'perfil',
-              builder: (_, _) => _guard(
-                (user) => ProfilePage(
-                  key: ValueKey(user.uid),
-                  uid: user.uid,
-                  repository: _profile,
-                ),
-              ),
-            ),
-            GoRoute(
-              path: 'mapa',
-              builder: (_, _) => CaseMap(repository: _cases),
-            ),
-            GoRoute(
-              path: 'favoritos',
-              builder: (_, _) => _guard(
-                (user) => UserCasesPage(
-                  key: ValueKey(user.uid),
-                  repository: _cases,
-                  saved: _saved,
-                  uid: user.uid,
-                  favorites: true,
-                ),
-              ),
-            ),
-            GoRoute(
-              path: 'mis-casos',
-              builder: (_, _) => _guard(
-                (user) => UserCasesPage(
-                  key: ValueKey(user.uid),
-                  repository: _cases,
-                  saved: _saved,
-                  uid: user.uid,
-                ),
-              ),
-            ),
-            GoRoute(
-              path: 'avisos',
-              builder: (_, _) => _guard(
-                (user) => ActivityPage(
-                  key: ValueKey(user.uid),
-                  repository: _collaborations,
-                  uid: user.uid,
-                  notifications: true,
-                ),
-              ),
-            ),
-            GoRoute(
-              path: 'actividad',
-              builder: (_, _) => _guard(
-                (user) => ActivityPage(
-                  key: ValueKey(user.uid),
-                  repository: _collaborations,
-                  uid: user.uid,
-                ),
-              ),
-              routes: [
+            routes: [
+              if (widget.auth case final auth?)
                 GoRoute(
-                  path: ':offerId',
-                  builder: (_, state) => _guard(
-                    (user) => ConversationPage(
-                      key: ValueKey((
-                        user.uid,
-                        state.pathParameters['offerId'],
-                      )),
-                      repository: _collaborations,
+                  path: 'cuenta',
+                  builder: (context, state) => AuthPage(
+                    repository: auth,
+                    returnAfterSignIn: state.extra == true,
+                    accountLinks: _connected
+                        ? const [
+                            ('Editar perfil', '/perfil'),
+                            ('Mis casos', '/mis-casos'),
+                            ('Colaboraciones', '/actividad'),
+                            ('Notificaciones', '/avisos'),
+                          ]
+                        : const [],
+                  ),
+                ),
+              if (_connected) ...[
+                GoRoute(
+                  path: 'perfil',
+                  builder: (_, _) => _guard(
+                    (user) => ProfilePage(
+                      key: ValueKey(user.uid),
                       uid: user.uid,
-                      id: state.pathParameters['offerId']!,
+                      repository: _profile,
                     ),
                   ),
                 ),
-              ],
-            ),
-            GoRoute(
-              path: 'casos',
-              builder: (_, _) => CaseFeed(repository: _cases),
-              routes: [
                 GoRoute(
-                  path: 'nuevo',
+                  path: 'mapa',
+                  builder: (_, state) => CaseMap(
+                    key: ValueKey(state.uri.queryParameters['caso']),
+                    repository: _cases,
+                    focusedCaseId: state.uri.queryParameters['caso'],
+                  ),
+                ),
+                GoRoute(
+                  path: 'mis-casos',
                   builder: (_, _) => _guard(
-                    (user) => CaseEditor(
+                    (user) => UserCasesPage(
                       key: ValueKey(user.uid),
                       repository: _cases,
-                      user: user,
-                      saved: _saved,
-                    ),
-                  ),
-                ),
-                GoRoute(
-                  path: ':caseId',
-                  builder: (_, state) => _SessionPage(
-                    repository: widget.auth!,
-                    page: (user) => CaseDetail(
-                      key: ValueKey((
-                        user?.uid,
-                        state.pathParameters['caseId'],
-                      )),
-                      id: state.pathParameters['caseId']!,
-                      uid: user?.uid,
-                      repository: _cases,
-                      saved: _saved,
-                      collaborations: _collaborations,
+                      uid: user.uid,
                     ),
                   ),
                   routes: [
                     GoRoute(
-                      path: 'editar',
+                      path: ':caseId',
                       builder: (_, state) => _guard(
-                        (user) => _OwnerEditor(
+                        (user) => CaseDetail(
                           key: ValueKey((
                             user.uid,
                             state.pathParameters['caseId'],
                           )),
-                          user: user,
                           id: state.pathParameters['caseId']!,
+                          uid: user.uid,
                           repository: _cases,
+                          collaborations: _collaborations,
+                          manage: true,
+                        ),
+                      ),
+                      routes: [
+                        GoRoute(
+                          path: 'editar',
+                          builder: (_, state) => _guard(
+                            (user) => _OwnerEditor(
+                              key: ValueKey((
+                                user.uid,
+                                state.pathParameters['caseId'],
+                              )),
+                              user: user,
+                              id: state.pathParameters['caseId']!,
+                              repository: _cases,
+                              saved: _saved,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                GoRoute(
+                  path: 'avisos',
+                  builder: (_, _) => _guard(
+                    (user) => ActivityPage(
+                      key: ValueKey(user.uid),
+                      repository: _collaborations,
+                      uid: user.uid,
+                      notifications: true,
+                    ),
+                  ),
+                ),
+                GoRoute(
+                  path: 'actividad',
+                  builder: (_, _) => _guard(
+                    (user) => ActivityPage(
+                      key: ValueKey(user.uid),
+                      repository: _collaborations,
+                      uid: user.uid,
+                    ),
+                  ),
+                  routes: [
+                    GoRoute(
+                      path: ':offerId',
+                      builder: (_, state) => _guard(
+                        (user) => ConversationPage(
+                          key: ValueKey((
+                            user.uid,
+                            state.pathParameters['offerId'],
+                          )),
+                          repository: _collaborations,
+                          uid: user.uid,
+                          id: state.pathParameters['offerId']!,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                GoRoute(
+                  path: 'casos',
+                  builder: (_, state) => CaseFeed(
+                    key: ValueKey((
+                      state.uri.queryParameters['q'],
+                      state.uri.queryParameters['tipo'],
+                    )),
+                    repository: _cases,
+                    initialQuery: state.uri.queryParameters['q'] ?? '',
+                    initialCategory: state.uri.queryParameters['tipo'],
+                  ),
+                  routes: [
+                    GoRoute(
+                      path: 'nuevo',
+                      builder: (_, _) => _guard(
+                        (user) => CaseEditor(
+                          key: ValueKey(user.uid),
+                          repository: _cases,
+                          user: user,
                           saved: _saved,
+                        ),
+                      ),
+                    ),
+                    GoRoute(
+                      path: ':caseId',
+                      builder: (_, state) => _SessionPage(
+                        repository: widget.auth!,
+                        page: (user) => CaseDetail(
+                          key: ValueKey((
+                            user?.uid,
+                            state.pathParameters['caseId'],
+                          )),
+                          id: state.pathParameters['caseId']!,
+                          uid: user?.uid,
+                          repository: _cases,
+                          collaborations: _collaborations,
                         ),
                       ),
                     ),
                   ],
                 ),
               ],
-            ),
-          ],
+            ],
+          ),
         ],
       ),
     ],
@@ -252,7 +303,7 @@ class _SessionPageState extends State<_SessionPage> {
           appBar: AppBar(title: const Text('Inicia sesión')),
           body: Center(
             child: FilledButton(
-              onPressed: () => context.push('/cuenta'),
+              onPressed: () => context.push('/cuenta', extra: true),
               child: const Text('Ir a Mi cuenta'),
             ),
           ),
