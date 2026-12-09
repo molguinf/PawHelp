@@ -218,7 +218,7 @@ class _CaseDetailState extends State<CaseDetail> {
                 runSpacing: 8,
                 children: [
                   _Tag(label: item.category, tint: sage),
-                  _Tag(label: item.status.label, tint: const Color(0xFFF3E4D6)),
+                  StatusBadge(status: item.status),
                 ],
               ),
               const SizedBox(height: 16),
@@ -241,7 +241,7 @@ class _CaseDetailState extends State<CaseDetail> {
               if (item.photoUrl.isNotEmpty) ...[
                 const SizedBox(height: 18),
                 AspectRatio(
-                  aspectRatio: 1.65,
+                  aspectRatio: 1.5,
                   child: CasePhoto(url: item.photoUrl),
                 ),
               ],

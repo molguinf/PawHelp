@@ -1,6 +1,24 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:latlong2/latlong.dart';
 
+/// Descripción corta de cada tipo de ayuda.
+const helpCategoryDetails = {
+  'Alimento': 'Comida y agua para animales en la calle o en hogares de paso.',
+  'Hogar temporal': 'Un espacio seguro mientras el animal encuentra familia.',
+  'Atención veterinaria': 'Consultas, curaciones, vacunas o esterilización.',
+  'Adopción': 'Animales listos para un hogar definitivo.',
+  'Voluntariado': 'Traslados, paseos, difusión o tiempo para ayudar.',
+};
+
+/// Foto de referencia de cada tipo de ayuda.
+const helpCategoryImages = {
+  'Alimento': 'assets/images/help-food.jpg',
+  'Hogar temporal': 'assets/images/help-foster.jpg',
+  'Atención veterinaria': 'assets/images/help-vet.jpg',
+  'Adopción': 'assets/images/help-adoption.jpg',
+  'Voluntariado': 'assets/images/help-volunteer.jpg',
+};
+
 const helpCategories = [
   'Alimento',
   'Hogar temporal',
@@ -43,6 +61,7 @@ class HelpCase {
     required this.status,
     required this.photoUrl,
     this.contactPhone = '',
+    this.createdAt,
   });
 
   factory HelpCase.fromDocument(
@@ -61,6 +80,7 @@ class HelpCase {
       status: CaseStatus.values.byName(data['status'] as String),
       photoUrl: data['photoUrl'] as String,
       contactPhone: data['contactPhone'] as String? ?? '',
+      createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
     );
   }
 
@@ -74,6 +94,7 @@ class HelpCase {
       contactPhone;
   final LatLng location;
   final CaseStatus status;
+  final DateTime? createdAt;
 }
 
 LatLng approximateLocation(LatLng point) => LatLng(

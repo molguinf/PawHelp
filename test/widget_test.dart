@@ -9,8 +9,9 @@ void main() {
   testWidgets('Muestra el inicio de PawHelp', (tester) async {
     await tester.pumpWidget(const PawHelpApp());
 
-    expect(find.text('PawHelp'), findsOneWidget);
-    expect(find.text('Pequeñas acciones, grandes huellas.'), findsOneWidget);
+    expect(find.text('PawHelp'), findsWidgets);
+    expect(find.text('Ayuda animal\ncerca de ti'), findsOneWidget);
+    expect(find.text('PEQUEÑAS ACCIONES, GRANDES HUELLAS'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -29,20 +30,24 @@ void main() {
           onExplore: () => explored = true,
           onMap: () {},
           onPublish: () {},
+          showFooter: false,
         ),
       ),
     );
-    await tester.tap(find.widgetWithText(FilledButton, 'Explorar casos'));
+    final explore = find.widgetWithText(FilledButton, 'Explorar casos');
+    await tester.ensureVisible(explore);
+    await tester.pumpAndSettle();
+    await tester.tap(explore);
     expect(explored, isTrue);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('Abre Mi cuenta y valida el formulario', (tester) async {
     await tester.pumpWidget(PawHelpApp(auth: AuthRepository(_SignedOutAuth())));
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Mi cuenta'));
+    await tester.tap(find.byTooltip('Mi cuenta'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Mi cuenta'), findsOneWidget);
+    expect(find.text('Te damos la bienvenida'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Iniciar sesión'));
     await tester.pumpAndSettle();
     expect(find.text('Escribe un correo válido.'), findsOneWidget);
@@ -51,10 +56,29 @@ void main() {
     await tester.tap(find.text('Olvidé mi contraseña'));
     await tester.pumpAndSettle();
     expect(find.text('Contraseña'), findsNothing);
+    expect(find.text('Recupera tu acceso'), findsOneWidget);
     expect(
       find.widgetWithText(FilledButton, 'Recuperar contraseña'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('El registro pide confirmar la contraseña', (tester) async {
+    await tester.pumpWidget(PawHelpApp(auth: AuthRepository(_SignedOutAuth())));
+    await tester.tap(find.byTooltip('Mi cuenta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Registrarme'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'ana@correo.com');
+    await tester.enterText(find.byType(TextFormField).at(1), 'secreto1');
+    await tester.enterText(find.byType(TextFormField).at(2), 'otra-clave');
+    final create = find.widgetWithText(FilledButton, 'Crear cuenta');
+    await tester.ensureVisible(create);
+    await tester.pumpAndSettle();
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+    expect(find.text('Las contraseñas no coinciden.'), findsOneWidget);
   });
 }
 

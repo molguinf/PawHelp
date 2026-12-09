@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/theme/paw_mark.dart';
 import '../core/theme/pawhelp_theme.dart';
 import 'pawhelp_frame.dart';
 import '../features/auth/auth_page.dart';
@@ -15,7 +16,9 @@ import '../features/cases/case_repository.dart';
 import '../features/cases/help_case.dart';
 import '../features/collaboration/collaboration_pages.dart';
 import '../features/collaboration/collaboration_repository.dart';
+import '../features/home/about_page.dart';
 import '../features/home/home_page.dart';
+import '../features/profile/account_page.dart';
 import '../features/profile/profile_page.dart';
 import '../features/profile/profile_repository.dart';
 import '../features/saved/saved_cases.dart';
@@ -32,7 +35,6 @@ class PawHelpApp extends StatefulWidget {
 
 class _PawHelpAppState extends State<PawHelpApp> {
   late final _cases = CaseRepository(widget.database!);
-  late final _recentCases = _cases.watchCases();
   late final _profile = ProfileRepository(widget.database!);
   late final _collaborations = CollaborationRepository(widget.database!);
   SavedCases? _local;
@@ -48,11 +50,14 @@ class _PawHelpAppState extends State<PawHelpApp> {
   late final GoRouter _router = GoRouter(
     routes: [
       ShellRoute(
-        builder: (_, _, child) => _connected
+        builder: (_, state, child) => _connected
             ? PawHelpFrame(
                 router: _router,
                 session: widget.auth!.session,
                 collaborations: _collaborations,
+                profiles: _profile,
+                location: state.uri.path,
+                signOut: widget.auth!.signOut,
                 child: child,
               )
             : child,
@@ -61,13 +66,22 @@ class _PawHelpAppState extends State<PawHelpApp> {
             path: '/',
             builder: (context, state) => HomePage(
               showHeader: !_connected,
+              onAbout: _connected ? () => context.go('/sobre') : null,
+              onCity: _connected
+                  ? (city) => context.go(
+                      Uri(
+                        path: '/casos',
+                        queryParameters: {'ciudad': city},
+                      ).toString(),
+                    )
+                  : null,
               onAccount: widget.auth == null
                   ? null
                   : () => context.go('/cuenta'),
               onExplore: _connected ? () => context.go('/casos') : null,
               onMap: _connected ? () => context.go('/mapa') : null,
               onPublish: _connected ? () => context.go('/casos/nuevo') : null,
-              cases: _connected ? _recentCases : null,
+              cases: _connected ? _cases.watchCases() : null,
               onCategory: _connected
                   ? (category) => context.go(
                       Uri(
@@ -77,10 +91,13 @@ class _PawHelpAppState extends State<PawHelpApp> {
                     )
                   : null,
               onSearch: _connected
-                  ? (query) => context.go(
+                  ? (query, city) => context.go(
                       Uri(
                         path: '/casos',
-                        queryParameters: query.isEmpty ? null : {'q': query},
+                        queryParameters: {
+                          if (query.isNotEmpty) 'q': query,
+                          'ciudad': ?city,
+                        },
                       ).toString(),
                     )
                   : null,
@@ -92,6 +109,18 @@ class _PawHelpAppState extends State<PawHelpApp> {
                   builder: (context, state) => AuthPage(
                     repository: auth,
                     returnAfterSignIn: state.extra == true,
+                    startWithRegister:
+                        state.uri.queryParameters['modo'] == 'registro',
+                    signedIn: _connected
+                        ? (user) => AccountPage(
+                            key: ValueKey(user.uid),
+                            user: user,
+                            profiles: _profile,
+                            cases: _cases,
+                            collaborations: _collaborations,
+                            signOut: auth.signOut,
+                          )
+                        : null,
                     accountLinks: _connected
                         ? const [
                             ('Editar perfil', '/perfil'),
@@ -103,6 +132,7 @@ class _PawHelpAppState extends State<PawHelpApp> {
                   ),
                 ),
               if (_connected) ...[
+                GoRoute(path: 'sobre', builder: (_, _) => const AboutPage()),
                 GoRoute(
                   path: 'perfil',
                   builder: (_, _) => _guard(
@@ -209,10 +239,12 @@ class _PawHelpAppState extends State<PawHelpApp> {
                     key: ValueKey((
                       state.uri.queryParameters['q'],
                       state.uri.queryParameters['tipo'],
+                      state.uri.queryParameters['ciudad'],
                     )),
                     repository: _cases,
                     initialQuery: state.uri.queryParameters['q'] ?? '',
                     initialCategory: state.uri.queryParameters['tipo'],
+                    initialCity: state.uri.queryParameters['ciudad'],
                   ),
                   routes: [
                     GoRoute(
@@ -300,11 +332,47 @@ class _SessionPageState extends State<_SessionPage> {
       final user = snapshot.data;
       if (widget.requireUser && user == null) {
         return Scaffold(
-          appBar: AppBar(title: const Text('Inicia sesión')),
           body: Center(
-            child: FilledButton(
-              onPressed: () => context.push('/cuenta', extra: true),
-              child: const Text('Ir a Mi cuenta'),
+            child: Padding(
+              padding: const EdgeInsets.all(28),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 380),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const PawMark(size: 60),
+                    const SizedBox(height: 18),
+                    Text(
+                      'Ingresa para continuar',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Necesitas una cuenta para publicar casos, ver tus mensajes y recibir avisos.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: muted),
+                    ),
+                    const SizedBox(height: 22),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: () => context.push('/cuenta', extra: true),
+                        child: const Text('Iniciar sesión'),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton(
+                        onPressed: () =>
+                            context.push('/cuenta?modo=registro', extra: true),
+                        child: const Text('Crear cuenta'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         );
